@@ -1,6 +1,7 @@
 # This file handles all SQL work with the database.
 
 import pyodbc
+import bcrypt
 
 
 class DB:
@@ -188,10 +189,33 @@ class DB:
         :return: One DB row or None
         """
         self.cursor.execute(
-            "SELECT * FROM managers WHERE username=? AND password_hash=?",
-            (username, password)
+            "SELECT username, password_hash FROM managers WHERE username=?",
+            (username,)
         )
-        return self.cursor.fetchone()
+        row = self.cursor.fetchone()
+
+        if not row:
+            return None
+
+        stored_hash = row[1]
+        if not stored_hash:
+            return None
+
+        # Backward compatibility: migrate old plaintext passwords on next successful login.
+        if stored_hash.startswith("$2"):
+            ok = bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8"))
+            return row[0] if ok else None
+
+        if stored_hash == password:
+            new_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+            self.cursor.execute(
+                "UPDATE managers SET password_hash=? WHERE username=?",
+                (new_hash, username)
+            )
+            self.conn.commit()
+            return row[0]
+
+        return None
 
     def Manager_Add_Manager(self, username, password, email):
         """
@@ -210,9 +234,11 @@ class DB:
         if self.cursor.fetchone():
             return False
 
+        password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
         self.cursor.execute(
             "INSERT INTO managers (username, password_hash, email) VALUES (?,?,?)",
-            (username, password, email)
+            (username, password_hash, email)
         )
         self.conn.commit()
         return True
@@ -221,9 +247,9 @@ class DB:
         """
         Get all manager accounts.
 
-        :return: List of tuples (username, password_hash, email)
+        :return: List of tuples (username, email)
         """
-        self.cursor.execute("SELECT username, password_hash, email FROM managers ORDER BY username")
+        self.cursor.execute("SELECT username, email FROM managers ORDER BY username")
         return self.cursor.fetchall()
 
     def Manager_Delete_Manager(self, username):
@@ -245,9 +271,10 @@ class DB:
         :param new_password: New manager password
         :return: True if updated, otherwise False
         """
+        password_hash = bcrypt.hashpw(new_password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
         self.cursor.execute(
             "UPDATE managers SET password_hash=? WHERE username=?",
-            (new_password, username)
+            (password_hash, username)
         )
         self.conn.commit()
         return self.cursor.rowcount > 0
@@ -292,11 +319,19 @@ class DB:
         :return: Email string or None
         """
         self.cursor.execute(
-            "SELECT email FROM managers WHERE username=? AND password_hash=?",
-            (username, password)
+            "SELECT password_hash, email FROM managers WHERE username=?",
+            (username,)
         )
         row = self.cursor.fetchone()
-        return row[0] if row else None
+
+        if not row:
+            return None
+
+        stored_hash, email = row
+        if stored_hash and stored_hash.startswith("$2"):
+            return email if bcrypt.checkpw(password.encode("utf-8"), stored_hash.encode("utf-8")) else None
+
+        return email if stored_hash == password else None
 
     def Manager_mac_exist(self, mac):
         """

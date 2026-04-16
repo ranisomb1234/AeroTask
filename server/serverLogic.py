@@ -362,11 +362,11 @@ def answer_Get_all_Managers(server_comm, db_comm, params):
 
     for entry in params:
         entry = entry.strip("[]")
-        parts = [p.strip() for p in entry.split(",", 2)]
+        parts = [p.strip() for p in entry.split(",", 1)]
 
-        if len(parts) == 3:
-            username, password, email = parts
-            managers.append((username, password, email))
+        if len(parts) == 2:
+            username, email = parts
+            managers.append((username, email))
 
     wx.CallAfter(pub.sendMessage, "load_managers", managers=managers)
 

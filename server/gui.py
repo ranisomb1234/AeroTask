@@ -40,25 +40,39 @@ class LoginFrame(wx.Frame):
         # Main vertical sizer for the whole window.
         self.sizer = wx.BoxSizer(wx.VERTICAL)
 
-        # Title of the login window.
-        label = wx.StaticText(panel, label="Login to System")
-        font = label.GetFont()
-        font.PointSize += 10
-        label.SetFont(font)
-        self.sizer.Add(label, 0, wx.ALL | wx.CENTER, 20)
+        # Title and short help text.
+        title = wx.StaticText(panel, label="Manager Login")
+        title_font = title.GetFont()
+        title_font.PointSize += 8
+        title_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        title.SetFont(title_font)
+        self.sizer.Add(title, 0, wx.TOP | wx.LEFT | wx.RIGHT | wx.CENTER, 18)
 
-        # Text box for username.
-        self.user_txt = wx.TextCtrl(panel, name="Username")
-        self.sizer.Add(self.user_txt, 0, wx.ALL | wx.EXPAND, 10)
+        subtitle = wx.StaticText(panel, label="Enter your manager credentials to continue")
+        self.sizer.Add(subtitle, 0, wx.TOP | wx.LEFT | wx.RIGHT | wx.CENTER, 6)
 
-        # Text box for password.
-        self.pass_txt = wx.TextCtrl(panel, style=wx.TE_PASSWORD, name="Password")
-        self.sizer.Add(self.pass_txt, 0, wx.ALL | wx.EXPAND, 10)
+        form = wx.FlexGridSizer(2, 2, 8, 8)
+        form.AddGrowableCol(1, 1)
+
+        form.Add(wx.StaticText(panel, label="Username:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.user_txt = wx.TextCtrl(panel, style=wx.TE_PROCESS_ENTER)
+        self.user_txt.SetHint("example: admin")
+        form.Add(self.user_txt, 1, wx.EXPAND)
+
+        form.Add(wx.StaticText(panel, label="Password:"), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.pass_txt = wx.TextCtrl(panel, style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER)
+        self.pass_txt.SetHint("Enter password")
+        form.Add(self.pass_txt, 1, wx.EXPAND)
+
+        self.sizer.Add(form, 0, wx.ALL | wx.EXPAND, 16)
 
         # Login button.
         login_btn = wx.Button(panel, label='Login')
         login_btn.Bind(wx.EVT_BUTTON, self.on_login)
-        self.sizer.Add(login_btn, 0, wx.ALL | wx.CENTER, 10)
+        self.user_txt.Bind(wx.EVT_TEXT_ENTER, self.on_login)
+        self.pass_txt.Bind(wx.EVT_TEXT_ENTER, self.on_login)
+        login_btn.SetDefault()
+        self.sizer.Add(login_btn, 0, wx.BOTTOM | wx.CENTER, 14)
 
         panel.SetSizer(self.sizer)
         self.Center()
@@ -75,12 +89,12 @@ class LoginFrame(wx.Frame):
         """
         print("in gui ---handle login", str(status))
 
-        if not status == 'None':
+        if status and status != 'None':
             self.Hide()
             main_app = MainManagementFrame(self.comm, self.db_comm)
             main_app.Show()
         else:
-            wx.MessageBox('Incorrect credentials, try again', 'Error', wx.OK | wx.ICON_ERROR)
+            wx.MessageBox('Login failed. Check username or password and try again.', 'Error', wx.OK | wx.ICON_ERROR)
 
     def on_login(self, event):
         """
@@ -89,14 +103,14 @@ class LoginFrame(wx.Frame):
         :param event: wx event
         :return: None
         """
-        username = self.user_txt.GetValue()
-        password = self.pass_txt.GetValue()
+        username = self.user_txt.GetValue().strip()
+        password = self.pass_txt.GetValue().strip()
 
         if username and password:
             msg2send = serverProtocol.Build_login_request(username, password)
             self.db_comm.send_msg(msg2send)
         else:
-            wx.MessageBox('You must enter all fields', 'Error', wx.OK | wx.ICON_ERROR)
+            wx.MessageBox('Please enter both username and password.', 'Error', wx.OK | wx.ICON_ERROR)
 
 
 class MainManagementFrame(wx.Frame):
@@ -356,13 +370,13 @@ class ManagersPanel(wx.Panel):
         """
         Update manager list on screen.
 
-        :param managers: List of tuples (username, password, email)
+        :param managers: List of tuples (username, email)
         :return: None
         """
         self.list.DeleteAllItems()
 
-        for username, password, email in managers:
-            self.list.Append([username, password, email])
+        for username, email in managers:
+            self.list.Append([username, "********", email])
 
     def load_managers_from_db(self):
         """

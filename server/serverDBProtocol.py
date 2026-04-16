@@ -310,17 +310,18 @@ def Build_update_manager_email_answer_msg(success: bool) -> str:
     return "20D" if success else "00D"
 
 
-def Build_all_managers_answer_msg(managers: list[tuple[str, str, str]]) -> str:
+def Build_all_managers_answer_msg(managers: list[tuple[str, str]]) -> str:
     """
     Build DB answer for all managers.
 
-    :param managers: List of (username, password, email)
+    :param managers: List of (username, email)
     :return: Message string
     """
     managers = managers or []
-    packed = [f"[{username},{password},{email}]" for (username, password, email) in managers]
+    packed = [f"[{username},{email}]" for (username, email) in managers]
 
     if not packed:
         return "21D"
 
     return "21D" + SEP.join(packed)
+

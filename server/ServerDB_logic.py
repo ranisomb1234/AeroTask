@@ -22,7 +22,7 @@ def handle_Manager_exist(ip, comm, db, role, params):
     """
     if role == 'S':
         username, password = params
-        status = db.Manager_exist(username, password)
+        status = "OK" if db.Manager_exist(username, password) else "None"
         msg2send = serverDBProtocol.Build_login_ans(status)
         comm.send_msg(ip, msg2send)
         print(f"[DB] handle_manager_exist ---2 --- {msg2send}")
@@ -461,7 +461,7 @@ def Manager_Handle_Get_all_Managers(ip, comm, db, role, params):
     if role == 'S':
         try:
             managers = db.Manager_Get_all_Managers()
-            managers = [(str(u), str(p), str(e)) for (u, p, e) in managers]
+            managers = [(str(u), str(e)) for (u, e) in managers]
             comm.send_msg(ip, serverDBProtocol.Build_all_managers_answer_msg(managers))
         except Exception as e:
             print(f"[DB] get_all_managers error: {e}")
